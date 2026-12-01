@@ -18,7 +18,7 @@ data class KindAttendanceMetrics(
     val absentCount: Int,
     val justifiedCount: Int,
     val closedSessionsCount: Int,
-    val percentage: Float? // null if closedSessionsCount == 0
+    val percentage: Float?
 )
 
 data class CourseAttendanceSummary(
@@ -29,14 +29,22 @@ data class CourseAttendanceSummary(
     val practice: KindAttendanceMetrics
 )
 
+data class CourseAttendanceGroup(
+    val sectionId: String,
+    val courseName: String,
+    val sectionName: String,
+    val records: List<AttendanceRecordDto>
+)
+
 data class AttendanceUiState(
     val isLoading: Boolean = true,
     val enrollments: List<EnrollmentDto> = emptyList(),
     val attendanceRecords: List<AttendanceRecordDto> = emptyList(),
     val summaries: List<CourseAttendanceSummary> = emptyList(),
+    val attendanceGroups: List<CourseAttendanceGroup> = emptyList(),
     val selectedCourseFilter: String? = null,
     val selectedStatusFilter: String? = null,
-    val selectedKindFilter: String? = null, // "teoria", "practica" or null
+    val selectedKindFilter: String? = null,
     val errorMessage: String? = null
 )
 
@@ -72,13 +80,24 @@ class AttendanceViewModel(application: Application) : AndroidViewModel(applicati
                 val records = repository.getAttendanceRecords()
 
                 val summaries = mutableListOf<CourseAttendanceSummary>()
+                val groups = mutableListOf<CourseAttendanceGroup>()
+
                 for (enrollment in enrollments) {
                     val secId = enrollment.sectionId
                     val courseName = enrollment.sections?.courseOfferings?.courses?.name ?: "Curso"
                     val sectionName = enrollment.sections?.name ?: ""
 
                     val secSessions = sessions.filter { it.sectionId == secId }
-                    val secRecords = records.filter { it.classSessions?.sectionId == secId }
+                    val secRecords = records.filter { it.classSessions?.sectionId == secId }.sortedByDescending { it.registeredAt }
+
+                    groups.add(
+                        CourseAttendanceGroup(
+                            sectionId = secId,
+                            courseName = courseName,
+                            sectionName = sectionName,
+                            records = secRecords
+                        )
+                    )
 
                     // Theory
                     val theorySessions = secSessions.filter { it.kind.lowercase() == "teoria" }
@@ -116,7 +135,8 @@ class AttendanceViewModel(application: Application) : AndroidViewModel(applicati
                         isLoading = false,
                         enrollments = enrollments,
                         attendanceRecords = records,
-                        summaries = summaries
+                        summaries = summaries,
+                        attendanceGroups = groups
                     )
                 }
             } catch (e: Exception) {

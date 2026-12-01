@@ -87,12 +87,12 @@ fun CourseDetailScreen(
                                     color = DarkBlue
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text(text = "Código: ${course?.code ?: "-"}", style = MaterialTheme.typography.bodyMedium)
-                                Text(text = "Créditos: ${course?.credits?.toString() ?: "No especificados"}", style = MaterialTheme.typography.bodyMedium)
-                                Text(text = "Sección: ${section?.name ?: "-"}", style = MaterialTheme.typography.bodyMedium)
-                                Text(text = "Cupos: ${section?.capacity?.toString() ?: "Sin límite"}", style = MaterialTheme.typography.bodyMedium)
-                                Text(text = "Periodo: ${period?.name ?: "-"}", style = MaterialTheme.typography.bodyMedium)
-                                Text(text = "Docente: ${state.teacherName ?: "Por asignar"}", style = MaterialTheme.typography.bodyMedium)
+                                Text(text = "Código: ${course?.code ?: "-"}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF374151))
+                                Text(text = "Créditos: ${course?.credits?.toString() ?: "No especificados"}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF374151))
+                                Text(text = "Sección: ${section?.name ?: "-"}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF374151))
+                                Text(text = "Cupos: ${section?.capacity?.toString() ?: "Sin límite"}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF374151))
+                                Text(text = "Periodo: ${period?.name ?: "-"}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF374151))
+                                Text(text = "Docente: ${state.teacherName ?: "Por asignar"}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF374151))
                             }
                         }
                     }
@@ -108,7 +108,7 @@ fun CourseDetailScreen(
 
                     if (state.schedules.isEmpty()) {
                         item {
-                            Text(text = "No hay horarios registrados", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(text = "No hay horarios registrados", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF4B5563))
                         }
                     } else {
                         items(state.schedules) { schedule ->
@@ -131,7 +131,7 @@ fun CourseDetailScreen(
                                     }
                                     Text(text = "$dayName: ${schedule.startsAt} - ${schedule.endsAt}", fontWeight = FontWeight.Bold, color = UcvBlue)
                                     val roomText = if (!schedule.room.isNullOrBlank()) schedule.room else "Sin aula asignada"
-                                    Text(text = "Aula: $roomText", style = MaterialTheme.typography.bodyMedium)
+                                    Text(text = "Aula: $roomText", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF374151))
                                 }
                             }
                         }
@@ -149,7 +149,7 @@ fun CourseDetailScreen(
 
                     if (state.attendanceRecords.isEmpty()) {
                         item {
-                            Text(text = "Todavía no hay registros de asistencia en esta asignatura", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(text = "Todavía no hay registros de asistencia en esta asignatura", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF4B5563))
                         }
                     } else {
                         items(state.attendanceRecords) { record ->
@@ -161,9 +161,9 @@ fun CourseDetailScreen(
                             ) {
                                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     val session = record.classSessions
-                                    Text(text = "Fecha: ${session?.sessionDate ?: "-"}", fontWeight = FontWeight.Bold)
+                                    Text(text = "Fecha: ${session?.sessionDate ?: "-"}", fontWeight = FontWeight.Bold, color = Color(0xFF111827))
                                     val topicText = if (!session?.topic.isNullOrBlank()) session.topic else "Sin tema asignado"
-                                    Text(text = "Tema: $topicText", style = MaterialTheme.typography.bodyMedium)
+                                    Text(text = "Tema: $topicText", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF374151))
                                     val statusText = when (record.status.lowercase()) {
                                         "presente" -> "Presente"
                                         "tardanza" -> "Tardanza"
@@ -178,7 +178,7 @@ fun CourseDetailScreen(
                                         else -> UcvBlue
                                     }
                                     Text(text = "Estado: $statusText", fontWeight = FontWeight.Bold, color = statusColor)
-                                    Text(text = "Método: ${record.method}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(text = "Método: ${record.method}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF4B5563))
                                 }
                             }
                         }

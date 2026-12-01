@@ -15,6 +15,9 @@ import com.asisqr.ucv.ui.auth.LoginViewModel
 import com.asisqr.ucv.ui.course.CourseDetailScreen
 import com.asisqr.ucv.ui.course.CourseDetailViewModel
 import com.asisqr.ucv.ui.main.MainScreen
+import com.asisqr.ucv.ui.notifications.NotificationDetailScreen
+import com.asisqr.ucv.ui.notifications.NotificationsScreen
+import com.asisqr.ucv.ui.notifications.NotificationsViewModel
 
 sealed class Screen(val route: String) {
     object Login : Screen("login")
@@ -22,10 +25,14 @@ sealed class Screen(val route: String) {
     object CourseDetail : Screen("course_detail/{sectionId}") {
         fun createRoute(sectionId: String) = "course_detail/$sectionId"
     }
+    object Notifications : Screen("notifications")
+    object NotificationDetail : Screen("notification_detail/{notificationId}") {
+        fun createRoute(notificationId: String) = "notification_detail/$notificationId"
+    }
 }
 
 @Composable
-fun NavGraph() {
+fun NavGraph(openQrFromNotification: Boolean = false) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val authRepository = AuthRepository(context)
@@ -48,10 +55,39 @@ fun NavGraph() {
                 onNavigateToCourseDetail = { sectionId ->
                     navController.navigate(Screen.CourseDetail.createRoute(sectionId))
                 },
+                onNavigateToNotifications = {
+                    navController.navigate(Screen.Notifications.route)
+                },
                 onLoggedOut = {
                     navController.navigate(Screen.Login.route) {
                         popUpTo(Screen.Main.route) { inclusive = true }
                     }
+                },
+                initialOpenQr = openQrFromNotification
+            )
+        }
+        composable(Screen.Notifications.route) {
+            val notifVm: NotificationsViewModel = viewModel()
+            NotificationsScreen(
+                viewModel = notifVm,
+                onBack = { navController.popBackStack() },
+                onNavigateToDetail = { notifId ->
+                    navController.navigate(Screen.NotificationDetail.createRoute(notifId))
+                }
+            )
+        }
+        composable(
+            route = Screen.NotificationDetail.route,
+            arguments = listOf(navArgument("notificationId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val notifId = backStackEntry.arguments?.getString("notificationId") ?: ""
+            val notifVm: NotificationsViewModel = viewModel()
+            NotificationDetailScreen(
+                notificationId = notifId,
+                viewModel = notifVm,
+                onBack = { navController.popBackStack() },
+                onNavigateToCourseDetail = { sectionId ->
+                    navController.navigate(Screen.CourseDetail.createRoute(sectionId))
                 }
             )
         }

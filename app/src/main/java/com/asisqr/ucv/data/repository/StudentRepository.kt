@@ -3,26 +3,33 @@ package com.asisqr.ucv.data.repository
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.Log
 import com.asisqr.ucv.BuildConfig
 import com.asisqr.ucv.data.remote.AttendanceRecordCheckDto
 import com.asisqr.ucv.data.remote.AttendanceRecordDto
 import com.asisqr.ucv.data.remote.AttendanceRequestDto
 import com.asisqr.ucv.data.remote.ClassSessionDto
+import com.asisqr.ucv.data.remote.DeviceTokenRequest
 import com.asisqr.ucv.data.remote.EnrollmentDto
 import com.asisqr.ucv.data.remote.ProfileDto
 import com.asisqr.ucv.data.remote.RetrofitClient
 import com.asisqr.ucv.data.remote.ScheduleDto
+import com.asisqr.ucv.data.remote.SignUrlRequest
 import com.asisqr.ucv.data.remote.StudentDto
+import com.asisqr.ucv.data.remote.StudentSectionBlockDto
 import com.asisqr.ucv.data.remote.SubmitAttendanceRequest
 import com.asisqr.ucv.data.remote.TeacherNameDto
 import com.asisqr.ucv.data.remote.parseSupabaseError
 import com.asisqr.ucv.ui.profile.AvatarCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 
 class StudentRepository(context: Context) {
     private val sessionManager = SessionManager(context)
     private val api = RetrofitClient.getInstance(context)
+    private val avatarHttpClient by lazy { okhttp3.OkHttpClient() }
 
     suspend fun getProfile(): ProfileDto? {
         val userId = sessionManager.userId ?: return null
@@ -168,8 +175,29 @@ class StudentRepository(context: Context) {
         try {
             return api.getAttendanceRequests(sessionIdEq = "eq.$sessionId", studentIdEq = "eq.$userId")
         } catch (e: Throwable) {
-            throw Exception(parseSupabaseError(e, "Error al consultar estado de la solicitud"))
+            throw Exception(parseSupabaseError(e, "Error al obtener estado de la solicitud"))
         }
+    }
+
+    suspend fun getActiveStudentBlocks(): List<StudentSectionBlockDto> {
+        val userId = sessionManager.userId ?: return emptyList()
+        try {
+            return api.getStudentBlocks(studentIdEq = "eq.$userId", unblockedAtIsNull = "is.null")
+        } catch (e: Exception) {
+            return emptyList()
+        }
+    }
+
+    suspend fun registerDeviceToken(token: String) {
+        try {
+            api.registerDeviceToken(DeviceTokenRequest(token))
+        } catch (e: Exception) {}
+    }
+
+    suspend fun removeDeviceToken(token: String) {
+        try {
+            api.removeDeviceToken(DeviceTokenRequest(token))
+        } catch (e: Exception) {}
     }
 
     suspend fun uploadAvatar(userId: String, jpegBytes: ByteArray): Boolean {
@@ -205,30 +233,62 @@ class StudentRepository(context: Context) {
         }
     }
 
-    suspend fun getAvatarBitmap(userId: String, updatedAt: String?): Bitmap? {
-        if (updatedAt.isNullOrBlank()) return null
-        if (AvatarCache.cachedUpdatedAt == updatedAt && AvatarCache.cachedBitmap != null) {
-            return AvatarCache.cachedBitmap
-        }
-        try {
-            val apiKey = BuildConfig.SUPABASE_ANON_KEY
-            val signRes = api.signAvatarUrl(apiKey = apiKey, userId = userId)
-            val signedUrlRel = signRes.signedURL
-            val fullUrl = if (signedUrlRel.startsWith("http")) signedUrlRel else "${BuildConfig.SUPABASE_URL}/storage/v1${if (signedUrlRel.startsWith("/")) "" else "/"}$signedUrlRel"
-
-            val client = okhttp3.OkHttpClient.Builder().build()
-            val request = okhttp3.Request.Builder().url(fullUrl).get().build()
-            val response = client.newCall(request).execute()
-            if (response.isSuccessful) {
-                val bytes = response.body?.bytes()
-                if (bytes != null) {
-                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    AvatarCache.cachedUpdatedAt = updatedAt
-                    AvatarCache.cachedBitmap = bmp
-                    return bmp
-                }
+    suspend fun getAvatarBitmap(userId: String, updatedAt: String?): Bitmap? = withContext(Dispatchers.IO) {
+        val actualUpdatedAt = updatedAt ?: run {
+            try {
+                val profiles = api.getProfile(select = "avatar_updated_at", idEq = "eq.$userId")
+                profiles.firstOrNull()?.avatarUpdatedAt
+            } catch (e: Exception) {
+                null
             }
-        } catch (e: Exception) {}
-        return null
+        }
+
+        val cacheKey = "$userId:${actualUpdatedAt ?: "none"}"
+        if (AvatarCache.cachedUpdatedAt == cacheKey && AvatarCache.cachedBitmap != null) {
+            return@withContext AvatarCache.cachedBitmap
+        }
+
+        val apiKey = BuildConfig.SUPABASE_ANON_KEY
+
+        suspend fun fetchBitmap(): Bitmap? {
+            try {
+                val signRes = api.signAvatarUrl(apiKey = apiKey, userId = userId)
+                val signedUrlRel = signRes.signedURL
+                val cleanBaseTrimmed = BuildConfig.SUPABASE_URL.trimEnd('/')
+                val cleanRel = if (signedUrlRel.startsWith("/")) signedUrlRel else "/$signedUrlRel"
+                val fullUrl = if (signedUrlRel.startsWith("http")) signedUrlRel else "$cleanBaseTrimmed/storage/v1$cleanRel"
+
+                Log.d("Avatar", "sign body=${SignUrlRequest(3600)} fullUrl=$fullUrl")
+
+                val request = okhttp3.Request.Builder().url(fullUrl).get().build()
+                avatarHttpClient.newCall(request).execute().use { response ->
+                    val code = response.code
+                    val bodyBytes = response.body?.bytes()
+                    val size = bodyBytes?.size ?: 0
+
+                    Log.d("Avatar", "HTTP Code: $code, Response Size: $size bytes")
+
+                    if (response.isSuccessful && bodyBytes != null && size > 0) {
+                        val bmp = BitmapFactory.decodeByteArray(bodyBytes, 0, bodyBytes.size)
+                        AvatarCache.cachedUpdatedAt = cacheKey
+                        AvatarCache.cachedBitmap = bmp
+                        return bmp
+                    } else {
+                        Log.e("Avatar", "HTTP error $code, size $size bytes: ${response.message}")
+                    }
+                }
+            } catch (e: retrofit2.HttpException) {
+                Log.e("Avatar", "HTTP exception ${e.code()}: ${e.message()}")
+            } catch (e: Exception) {
+                Log.e("Avatar", "Error downloading avatar: ${e.localizedMessage}")
+            }
+            return null
+        }
+
+        var bmp = fetchBitmap()
+        if (bmp == null) {
+            bmp = fetchBitmap()
+        }
+        return@withContext bmp
     }
 }

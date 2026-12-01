@@ -221,7 +221,7 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                 _uiState.update {
                     it.copy(
                         isUploadingAvatar = false,
-                        avatarMessage = e.localizedMessage ?: "No se pudo quitar la foto"
+                        avatarMessage = "No se pudo quitar la foto"
                     )
                 }
             }
@@ -296,7 +296,11 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun logout() {
-        authRepository.logout()
-        _uiState.update { it.copy(showLogoutConfirmation = false, isLoggedOut = true) }
+        viewModelScope.launch {
+            try {
+                authRepository.logout()
+            } catch (e: Exception) {}
+            _uiState.update { it.copy(showLogoutConfirmation = false, isLoggedOut = true) }
+        }
     }
 }

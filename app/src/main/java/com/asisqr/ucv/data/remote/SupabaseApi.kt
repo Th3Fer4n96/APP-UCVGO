@@ -9,6 +9,7 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -74,6 +75,12 @@ fun parseSupabaseError(e: Throwable, defaultMsg: String): String {
 }
 
 @Serializable
+data class CareerRelationDto(
+    val id: String,
+    val name: String
+)
+
+@Serializable
 data class ProfileDto(
     val id: String,
     val code: String,
@@ -82,7 +89,9 @@ data class ProfileDto(
     val role: String,
     val active: Boolean,
     val email: String? = null,
-    @SerialName("avatar_updated_at") val avatarUpdatedAt: String? = null
+    @SerialName("avatar_updated_at") val avatarUpdatedAt: String? = null,
+    @SerialName("career_id") val careerId: String? = null,
+    val career: CareerRelationDto? = null
 )
 
 @Serializable
@@ -126,6 +135,17 @@ data class SectionDto(
     val capacity: Int? = null,
     @SerialName("archived_at") val archivedAt: String? = null,
     @SerialName("course_offerings") val courseOfferings: CourseOfferingDto? = null
+)
+
+@Serializable
+data class SectionCourseOfferingDto(
+    val courses: CourseDto? = null
+)
+
+@Serializable
+data class SectionCourseDto(
+    val id: String,
+    @SerialName("course_offerings") val courseOfferings: SectionCourseOfferingDto? = null
 )
 
 @Serializable
@@ -242,7 +262,7 @@ data class AttendanceRequestDto(
 
 @Serializable
 data class SignUrlRequest(
-    val expiresIn: Int = 3600
+    val expiresIn: Int
 )
 
 @Serializable
@@ -253,6 +273,25 @@ data class SignUrlResponse(
 @Serializable
 data class AvatarRpcResponse(
     val code: String
+)
+
+@Serializable
+data class DeviceTokenRequest(
+    @SerialName("p_token") val pToken: String
+)
+
+@Serializable
+data class DeviceTokenResponse(
+    val code: String
+)
+
+@Serializable
+data class StudentSectionBlockDto(
+    val id: String,
+    @SerialName("student_id") val studentId: String,
+    @SerialName("section_id") val sectionId: String,
+    @SerialName("blocked_at") val blockedAt: String? = null,
+    @SerialName("unblocked_at") val unblockedAt: String? = null
 )
 
 interface SupabaseApi {
@@ -270,7 +309,7 @@ interface SupabaseApi {
 
     @GET("rest/v1/profiles")
     suspend fun getProfile(
-        @Query("select") select: String = "id,code,first_names,last_names,role,active,email,avatar_updated_at",
+        @Query("select") select: String = "id,code,first_names,last_names,role,active,email,avatar_updated_at,career_id,career:careers(id,name)",
         @Query(value = "id", encoded = true) idEq: String
     ): List<ProfileDto>
 
@@ -364,7 +403,7 @@ interface SupabaseApi {
     suspend fun signAvatarUrl(
         @Header("apikey") apiKey: String,
         @Path("userId") userId: String,
-        @Body request: SignUrlRequest = SignUrlRequest()
+        @Body request: SignUrlRequest = SignUrlRequest(3600)
     ): SignUrlResponse
 
     @POST("storage/v1/object/avatars/{userId}/avatar.jpg")
@@ -392,4 +431,53 @@ interface SupabaseApi {
     suspend fun clearMyAvatar(
         @Body body: Map<String, String> = emptyMap()
     ): AvatarRpcResponse
+
+    @POST("rest/v1/rpc/register_device_token")
+    suspend fun registerDeviceToken(
+        @Body request: DeviceTokenRequest
+    ): DeviceTokenResponse
+
+    @POST("rest/v1/rpc/remove_device_token")
+    suspend fun removeDeviceToken(
+        @Body request: DeviceTokenRequest
+    ): DeviceTokenResponse
+
+    @GET("rest/v1/notifications")
+    suspend fun getNotifications(
+        @Query("select") select: String = "id,kind,title,body,ref_type,ref_id,read_at,created_at",
+        @Query("order") order: String = "created_at.desc",
+        @Query("limit") limit: Int = 30
+    ): List<NotificationDto>
+
+    @PATCH("rest/v1/notifications")
+    suspend fun markNotificationRead(
+        @Query(value = "id", encoded = true) idFilter: String,
+        @Body body: NotificationReadUpdate,
+        @Header("Prefer") prefer: String = "return=minimal"
+    ): retrofit2.Response<Unit>
+
+    @DELETE("rest/v1/notifications")
+    suspend fun deleteNotification(
+        @Query(value = "id", encoded = true) idFilter: String,
+        @Header("Prefer") prefer: String = "return=minimal"
+    ): retrofit2.Response<Unit>
+
+    @DELETE("rest/v1/notifications")
+    suspend fun deleteAllNotifications(
+        @Query(value = "user_id", encoded = true) userIdFilter: String,
+        @Header("Prefer") prefer: String = "return=minimal"
+    ): retrofit2.Response<Unit>
+
+    @GET("rest/v1/sections")
+    suspend fun getSectionsWithCourses(
+        @Query("select") select: String = "id,course_offerings(courses(name))",
+        @Query(value = "id", encoded = true) idIn: String
+    ): List<SectionCourseDto>
+
+    @GET("rest/v1/student_section_blocks")
+    suspend fun getStudentBlocks(
+        @Query("select") select: String = "id,student_id,section_id,blocked_at,unblocked_at",
+        @Query(value = "student_id", encoded = true) studentIdEq: String,
+        @Query(value = "unblocked_at", encoded = true) unblockedAtIsNull: String = "is.null"
+    ): List<StudentSectionBlockDto>
 }

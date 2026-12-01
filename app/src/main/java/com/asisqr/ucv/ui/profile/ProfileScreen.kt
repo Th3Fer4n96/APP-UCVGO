@@ -1,6 +1,8 @@
 package com.asisqr.ucv.ui.profile
 
 import android.Manifest
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -8,7 +10,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -17,15 +18,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.asisqr.ucv.R
+import com.asisqr.ucv.ui.common.AvatarImage
 import com.asisqr.ucv.ui.theme.DarkBlue
+import com.asisqr.ucv.ui.theme.TextDetail
 import com.asisqr.ucv.ui.theme.UcvBlue
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,6 +41,7 @@ fun ProfileScreen(
     val state by viewModel.uiState.collectAsState()
 
     var showPhotoOptionsDialog by remember { mutableStateOf(false) }
+    val areNotificationsEnabled = remember { NotificationManagerCompat.from(context).areNotificationsEnabled() }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -87,19 +91,20 @@ fun ProfileScreen(
     if (state.showLogoutConfirmation) {
         AlertDialog(
             onDismissRequest = { viewModel.showLogoutDialog(false) },
-            title = { Text("¿Cerrar sesión?") },
-            text = { Text("¿Estás seguro de que deseas cerrar sesión?") },
+            title = { Text("¿Cerrar sesión?", color = DarkBlue, fontWeight = FontWeight.Bold) },
+            text = { Text("¿Estás seguro de que deseas cerrar sesión?", color = TextDetail) },
             confirmButton = {
                 Button(
                     onClick = { viewModel.logout() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC8102E))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC8102E)),
+                    shape = RoundedCornerShape(20.dp)
                 ) {
                     Text("Cerrar sesión", color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.showLogoutDialog(false) }) {
-                    Text("Cancelar")
+                    Text("Cancelar", color = DarkBlue)
                 }
             }
         )
@@ -109,10 +114,10 @@ fun ProfileScreen(
     if (state.showAvatarConsentDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissConsentDialog() },
-            title = { Text("Consentimiento de Foto de Perfil") },
+            title = { Text("Consentimiento de Foto de Perfil", color = DarkBlue, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Tu foto la verán el administrador y los profesores de tus cursos.")
+                    Text("Tu foto la verán el administrador y los profesores de tus cursos.", color = TextDetail)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -121,7 +126,7 @@ fun ProfileScreen(
                             checked = state.avatarConsentAccepted,
                             onCheckedChange = { viewModel.setAvatarConsent(it) }
                         )
-                        Text("Acepto los términos de visualización de mi foto.")
+                        Text("Acepto los términos de visualización de mi foto.", color = TextDetail)
                     }
                 }
             },
@@ -129,14 +134,15 @@ fun ProfileScreen(
                 Button(
                     onClick = { viewModel.confirmUploadAfterConsent() },
                     enabled = state.avatarConsentAccepted,
-                    colors = ButtonDefaults.buttonColors(containerColor = UcvBlue)
+                    colors = ButtonDefaults.buttonColors(containerColor = UcvBlue),
+                    shape = RoundedCornerShape(20.dp)
                 ) {
-                    Text("Continuar")
+                    Text("Continuar", color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissConsentDialog() }) {
-                    Text("Cancelar")
+                    Text("Cancelar", color = DarkBlue)
                 }
             }
         )
@@ -146,7 +152,7 @@ fun ProfileScreen(
     if (showPhotoOptionsDialog) {
         AlertDialog(
             onDismissRequest = { showPhotoOptionsDialog = false },
-            title = { Text("Actualizar foto de perfil") },
+            title = { Text("Actualizar foto de perfil", color = DarkBlue, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
@@ -159,6 +165,7 @@ fun ProfileScreen(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = UcvBlue),
+                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Tomar foto", color = Color.White)
@@ -171,6 +178,7 @@ fun ProfileScreen(
                             )
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = UcvBlue),
+                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Elegir de la galería", color = Color.White)
@@ -180,7 +188,7 @@ fun ProfileScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showPhotoOptionsDialog = false }) {
-                    Text("Cancelar")
+                    Text("Cancelar", color = DarkBlue)
                 }
             }
         )
@@ -219,10 +227,10 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
+                .background(Color(0xFFF7F3EE))
         ) {
             if (state.isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = UcvBlue)
             } else {
                 Column(
                     modifier = Modifier
@@ -233,34 +241,17 @@ fun ProfileScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // Avatar Section
-                    Box(
-                        modifier = Modifier
-                            .size(110.dp)
-                            .clip(CircleShape)
-                            .background(DarkBlue),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val bmp = state.avatarBitmap
-                        if (bmp != null) {
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Foto de perfil",
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            val initials = getInitials(state.profile?.firstNames, state.profile?.lastNames)
-                            Text(
-                                text = initials,
-                                style = MaterialTheme.typography.headlineLarge,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                    // Avatar Section using AvatarImage component
+                    AvatarImage(
+                        userId = state.profile?.id,
+                        avatarUpdatedAt = state.profile?.avatarUpdatedAt,
+                        firstNames = state.profile?.firstNames,
+                        lastNames = state.profile?.lastNames,
+                        size = 110.dp
+                    )
 
                     if (state.isUploadingAvatar) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = UcvBlue)
                     }
 
                     if (!state.avatarMessage.isNullOrBlank()) {
@@ -277,16 +268,54 @@ fun ProfileScreen(
                     ) {
                         Button(
                             onClick = { showPhotoOptionsDialog = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = UcvBlue)
+                            colors = ButtonDefaults.buttonColors(containerColor = UcvBlue),
+                            shape = RoundedCornerShape(20.dp)
                         ) {
                             Text("Cambiar foto", color = Color.White)
                         }
 
                         if (!state.profile?.avatarUpdatedAt.isNullOrBlank() || state.avatarBitmap != null) {
                             OutlinedButton(
-                                onClick = { viewModel.removeAvatar() }
+                                onClick = { viewModel.removeAvatar() },
+                                shape = RoundedCornerShape(20.dp)
                             ) {
-                                Text("Quitar foto")
+                                Text("Quitar foto", color = DarkBlue)
+                            }
+                        }
+                    }
+
+                    if (!areNotificationsEnabled) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(28.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Notificaciones desactivadas",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Button(
+                                    onClick = {
+                                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                        }
+                                        context.startActivity(intent)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = UcvBlue),
+                                    shape = RoundedCornerShape(20.dp)
+                                ) {
+                                    Text("Activar", color = Color.White)
+                                }
                             }
                         }
                     }
@@ -298,11 +327,13 @@ fun ProfileScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .wrapContentHeight(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        shape = RoundedCornerShape(28.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             val firstName = state.profile?.firstNames?.takeIf { it.isNotBlank() }
                             val lastName = state.profile?.lastNames?.takeIf { it.isNotBlank() }
@@ -317,22 +348,23 @@ fun ProfileScreen(
                             }
 
                             state.profile?.code?.takeIf { it.isNotBlank() }?.let {
-                                Text(text = "Código: $it")
+                                Text(text = "Código: $it", color = TextDetail, style = MaterialTheme.typography.bodyMedium)
                             }
                             state.profile?.email?.takeIf { it.isNotBlank() }?.let {
-                                Text(text = "Correo: $it")
+                                Text(text = "Correo: $it", color = TextDetail, style = MaterialTheme.typography.bodyMedium)
                             }
                             state.student?.cycle?.let {
-                                Text(text = "Ciclo: $it")
+                                Text(text = "Ciclo: $it", color = TextDetail, style = MaterialTheme.typography.bodyMedium)
                             }
-                            state.careerName?.takeIf { it.isNotBlank() }?.let {
-                                Text(text = "Carrera: $it")
-                            }
+
+                            val careerDisplay = state.profile?.career?.name ?: state.careerName?.takeIf { it.isNotBlank() } ?: "Sin carrera asignada"
+                            Text(text = "Carrera: $careerDisplay", color = TextDetail, style = MaterialTheme.typography.bodyMedium)
+
                             state.facultyName?.takeIf { it.isNotBlank() }?.let {
-                                Text(text = "Facultad: $it")
+                                Text(text = "Facultad: $it", color = TextDetail, style = MaterialTheme.typography.bodyMedium)
                             }
                             state.student?.status?.takeIf { it.isNotBlank() }?.let {
-                                Text(text = "Estado: $it")
+                                Text(text = "Estado: $it", color = TextDetail, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }
@@ -342,6 +374,7 @@ fun ProfileScreen(
                     Button(
                         onClick = { viewModel.showLogoutDialog(true) },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC8102E)),
+                        shape = RoundedCornerShape(28.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Cerrar sesión", color = Color.White, fontWeight = FontWeight.Bold)
@@ -353,11 +386,4 @@ fun ProfileScreen(
             }
         }
     }
-}
-
-private fun getInitials(firstNames: String?, lastNames: String?): String {
-    val f = firstNames?.trim()?.take(1)?.uppercase() ?: ""
-    val l = lastNames?.trim()?.take(1)?.uppercase() ?: ""
-    val res = "$f$l"
-    return if (res.isNotBlank()) res else "U"
 }

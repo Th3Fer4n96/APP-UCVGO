@@ -2,9 +2,14 @@ package com.asisqr.ucv.data.repository
 
 import android.content.Context
 import com.asisqr.ucv.BuildConfig
+import com.asisqr.ucv.data.remote.DeviceTokenRequest
 import com.asisqr.ucv.data.remote.LoginRequest
 import com.asisqr.ucv.data.remote.RetrofitClient
 import com.asisqr.ucv.data.remote.parseSupabaseError
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class AuthRepository(private val context: Context) {
     private val sessionManager = SessionManager(context)
@@ -48,9 +53,29 @@ class AuthRepository(private val context: Context) {
             sessionManager.clearSession()
             throw Exception("Esta app es solo para alumnos")
         }
+
+        try {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                sessionManager.fcmToken = token
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        api.registerDeviceToken(DeviceTokenRequest(token))
+                    } catch (e: Exception) {}
+                }
+            }
+        } catch (e: Exception) {}
     }
 
-    fun logout() {
+    suspend fun logout() {
+        val token = sessionManager.fcmToken
+        if (!token.isNullOrBlank()) {
+            try {
+                api.removeDeviceToken(DeviceTokenRequest(token))
+            } catch (e: Exception) {}
+        }
+        try {
+            FirebaseMessaging.getInstance().deleteToken()
+        } catch (e: Exception) {}
         sessionManager.clearSession()
     }
 

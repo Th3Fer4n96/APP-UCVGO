@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +27,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.asisqr.ucv.ui.notifications.NotificationsViewModel
 import com.asisqr.ucv.ui.theme.DarkBlue
 import com.asisqr.ucv.ui.theme.UcvBlue
 import java.time.LocalDate
@@ -39,9 +43,32 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onNavigateToSchedule: () -> Unit,
     onNavigateToCourses: () -> Unit,
+    onNavigateToNotifications: () -> Unit,
     onOpenQrScanner: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val notifVm: NotificationsViewModel = viewModel()
+    val notifState by notifVm.uiState.collectAsState()
+    val unreadCount = notifState.unreadCount
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                notifVm.refresh()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        notifVm.refresh()
+    }
+
+    var showBlockedDialog by remember { mutableStateOf<String?>(null) }
 
     val zoneId = ZoneId.of("America/Lima")
     val today = LocalDate.now(zoneId)
@@ -126,6 +153,22 @@ fun HomeScreen(
             cardSubtitle = "${first.schedule.startsAt.take(5)} - ${first.schedule.endsAt.take(5)} | ${first.schedule.kind.replaceFirstChar { it.uppercase() }} · ${first.schedule.room ?: "Aula virtual"}"
             showVerCursosButton = false
         }
+    }
+
+    if (showBlockedDialog != null) {
+        AlertDialog(
+            onDismissRequest = { showBlockedDialog = null },
+            title = { Text("Acceso Inhabilitado", fontWeight = FontWeight.Bold, color = Color(0xFFC8102E)) },
+            text = { Text(showBlockedDialog ?: "") },
+            confirmButton = {
+                Button(
+                    onClick = { showBlockedDialog = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkBlue)
+                ) {
+                    Text("Aceptar")
+                }
+            }
+        )
     }
 
     Box(
@@ -218,6 +261,31 @@ fun HomeScreen(
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White
+                                    )
+                                }
+                            }
+
+                            IconButton(onClick = onNavigateToNotifications) {
+                                BadgedBox(
+                                    badge = {
+                                        if (unreadCount > 0) {
+                                            Badge(
+                                                containerColor = Color(0xFFC8102E),
+                                                contentColor = Color.White
+                                            ) {
+                                                Text(
+                                                    text = if (unreadCount > 99) "99+" else "$unreadCount",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Notifications,
+                                        contentDescription = "Notificaciones",
+                                        tint = Color.White
                                     )
                                 }
                             }
@@ -389,11 +457,18 @@ fun HomeScreen(
                                 .padding(6.dp),
                             contentAlignment = Alignment.Center
                         ) {
+                            val redCourse = uiState.courseStatuses.find { it.status == CourseStatus.RED }
                             Surface(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(CircleShape)
-                                    .clickable { onOpenQrScanner() }
+                                    .clickable {
+                                        if (redCourse != null) {
+                                            showBlockedDialog = "Tu acceso a la asistencia de este curso está inhabilitado por acumular tres faltas. Comunícate con el administrador de tu universidad para solicitar tu rehabilitación"
+                                        } else {
+                                            onOpenQrScanner()
+                                        }
+                                    }
                                     .semantics { contentDescription = "Marcar asistencia con código QR" },
                                 shape = CircleShape,
                                 color = DarkBlue
@@ -422,6 +497,125 @@ fun HomeScreen(
                 }
 
                 Spacer(modifier = Modifier.height(46.dp))
+
+                // ESTADO DE MIS CURSOS Section
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "ESTADO DE MIS CURSOS",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = DarkBlue
+                    )
+
+                    if (uiState.courseStatuses.isEmpty()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(28.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(text = "No hay cursos registrados.", color = Color(0xFF6B6865))
+                            }
+                        }
+                    } else {
+                        uiState.courseStatuses.forEach { statusInfo ->
+                            val statusColor = when (statusInfo.status) {
+                                CourseStatus.GREEN -> Color(0xFF2E7D32)
+                                CourseStatus.YELLOW -> Color(0xFFEF6C00)
+                                CourseStatus.RED -> Color(0xFFC8102E)
+                            }
+                            val statusText = when (statusInfo.status) {
+                                CourseStatus.GREEN -> "HABILITADO"
+                                CourseStatus.YELLOW -> "ADVERTENCIA"
+                                CourseStatus.RED -> "INHABILITADO"
+                            }
+
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(28.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = statusInfo.courseName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DarkBlue,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = statusColor.copy(alpha = 0.15f)
+                                        ) {
+                                            Text(
+                                                text = statusText,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = statusColor,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+
+                                    if (statusInfo.sectionName.isNotBlank()) {
+                                        Text(
+                                            text = "Sección: ${statusInfo.sectionName}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color(0xFF6B6865)
+                                        )
+                                    }
+
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        Text(
+                                            text = "Faltas: ${statusInfo.faltas}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (statusInfo.faltas >= 3) Color(0xFFC8102E) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = "Asistencias: ${statusInfo.asistencias}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color(0xFF2E7D32)
+                                        )
+                                    }
+
+                                    if (statusInfo.message.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = statusInfo.message,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = statusColor,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
 
                 // Day Section
                 Column(

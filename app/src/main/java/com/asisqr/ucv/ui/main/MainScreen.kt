@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
@@ -47,10 +48,12 @@ sealed class BottomNavTab(val route: String, val title: String, val icon: ImageV
 @Composable
 fun MainScreen(
     onNavigateToCourseDetail: (String) -> Unit,
-    onLoggedOut: () -> Unit
+    onNavigateToNotifications: () -> Unit,
+    onLoggedOut: () -> Unit,
+    initialOpenQr: Boolean = false
 ) {
     var selectedTab by remember { mutableStateOf<BottomNavTab>(BottomNavTab.Home) }
-    var showQrScanner by remember { mutableStateOf(false) }
+    var showQrScanner by remember { mutableStateOf(initialOpenQr) }
 
     val tabs = listOf(
         BottomNavTab.Home,
@@ -87,6 +90,7 @@ fun MainScreen(
                         viewModel = homeViewModel,
                         onNavigateToSchedule = { selectedTab = BottomNavTab.Schedule },
                         onNavigateToCourses = { selectedTab = BottomNavTab.Courses },
+                        onNavigateToNotifications = onNavigateToNotifications,
                         onOpenQrScanner = { showQrScanner = true }
                     )
                 }

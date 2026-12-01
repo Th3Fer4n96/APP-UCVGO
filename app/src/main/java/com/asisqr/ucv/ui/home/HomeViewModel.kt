@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
 
 data class DayClassInfo(
@@ -28,6 +27,20 @@ data class DayClassInfo(
     val attendanceStatus: String
 )
 
+enum class CourseStatus {
+    GREEN, YELLOW, RED
+}
+
+data class CourseStatusInfo(
+    val sectionId: String,
+    val courseName: String,
+    val sectionName: String,
+    val faltas: Int,
+    val asistencias: Int,
+    val status: CourseStatus,
+    val message: String
+)
+
 data class HomeUiState(
     val isLoading: Boolean = true,
     val profile: ProfileDto? = null,
@@ -37,6 +50,7 @@ data class HomeUiState(
     val selectedDate: LocalDate = LocalDate.now(ZoneId.of("America/Lima")),
     val weekDays: List<LocalDate> = emptyList(),
     val dayClasses: List<DayClassInfo> = emptyList(),
+    val courseStatuses: List<CourseStatusInfo> = emptyList(),
     val errorMessage: String? = null
 )
 
@@ -82,6 +96,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 val teachingMap = repository.getTeachingAssignmentsForSections(sectionIds)
                 val sessions = repository.getClassSessionsForSections(sectionIds)
                 val records = repository.getAttendanceRecords()
+                val activeBlocks = repository.getActiveStudentBlocks()
 
                 allSchedules = schedules
                 allSessions = sessions
@@ -101,13 +116,40 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 courseMap = cMap
                 teacherMap = tMap
 
+                val statuses = enrollments.map { enr ->
+                    val secId = enr.sectionId
+                    val cName = cMap[secId]?.first ?: "Curso"
+                    val sName = cMap[secId]?.second ?: ""
+                    val secRecords = records.filter { it.classSessions?.sectionId == secId }
+                    val faltas = secRecords.count { it.status.lowercase() == "falta" }
+                    val asistencias = secRecords.count { it.status.lowercase() in listOf("presente", "tardanza", "justificado") }
+                    val isBlocked = activeBlocks.any { it.sectionId == secId }
+
+                    val (status, message) = when {
+                        faltas >= 3 && isBlocked -> Pair(CourseStatus.RED, "ESTÁS INHABILITADO EN ESTE CURSO")
+                        faltas == 2 -> Pair(CourseStatus.YELLOW, "¡ATENCIÓN! Tienes 2 faltas en este curso. Al acumular 3 faltas quedarás inhabilitado")
+                        else -> Pair(CourseStatus.GREEN, "HABILITADO")
+                    }
+
+                    CourseStatusInfo(
+                        sectionId = secId,
+                        courseName = cName,
+                        sectionName = sName,
+                        faltas = faltas,
+                        asistencias = asistencias,
+                        status = status,
+                        message = message
+                    )
+                }
+
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         profile = profile,
                         avatarBitmap = avatar,
                         enrollments = enrollments,
-                        periodName = periodName
+                        periodName = periodName,
+                        courseStatuses = statuses
                     )
                 }
 

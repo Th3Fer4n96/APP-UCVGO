@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "885491889292",
+    "project_id": "ucvgo-7233b",
+    "storage_bucket": "ucvgo-7233b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:885491889292:android:d3986a03aaee59831377a9",
+        "android_client_info": {
+          "package_name": "com.asisqr.ucv"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAeYID1VjajwXRzQjYoG0laX3zaUwGFv24"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

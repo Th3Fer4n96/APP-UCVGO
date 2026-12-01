@@ -20,13 +20,13 @@ object RetrofitClient {
                 if (apiInstance == null) {
                     val sessionManager = SessionManager(context.applicationContext)
                     val logging = HttpLoggingInterceptor().apply {
-                        level = HttpLoggingInterceptor.Level.BODY
+                        level = HttpLoggingInterceptor.Level.HEADERS
                     }
                     val client = OkHttpClient.Builder()
                         .connectTimeout(30, TimeUnit.SECONDS)
                         .readTimeout(30, TimeUnit.SECONDS)
-                        .addInterceptor(logging)
                         .addInterceptor(SupabaseAuthInterceptor(sessionManager))
+                        .addInterceptor(logging)
                         .build()
 
                     val json = Json {

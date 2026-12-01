@@ -29,6 +29,10 @@ class SessionManager(context: Context) {
         get() = sharedPreferences.getString("user_id", null)
         set(value) = sharedPreferences.edit().putString("user_id", value).apply()
 
+    var fcmToken: String?
+        get() = sharedPreferences.getString("fcm_token", null)
+        set(value) = sharedPreferences.edit().putString("fcm_token", value).apply()
+
     fun clearSession() {
         sharedPreferences.edit().clear().apply()
     }

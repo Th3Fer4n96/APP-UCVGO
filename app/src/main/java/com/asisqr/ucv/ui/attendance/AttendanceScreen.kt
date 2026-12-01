@@ -88,8 +88,8 @@ fun AttendanceScreen(
                     }
                 }
             } else {
-                val records = state.attendanceRecords
-                if (records.isEmpty()) {
+                val groups = state.attendanceGroups
+                if (groups.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("No hay registros de asistencia", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -99,9 +99,9 @@ fun AttendanceScreen(
                             .fillMaxSize()
                             .padding(16.dp),
                         contentPadding = PaddingValues(bottom = 90.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        items(records) { record ->
+                        items(groups) { group ->
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(28.dp),
@@ -112,52 +112,98 @@ fun AttendanceScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    val session = record.classSessions
-                                    val topic = session?.topic ?: "Sesión de clase"
-                                    val date = session?.sessionDate ?: ""
-                                    val startsAt = session?.startsAt?.take(5) ?: ""
-                                    val endsAt = session?.endsAt?.take(5) ?: ""
-
-                                    Text(
-                                        text = topic,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DarkBlue
-                                    )
-                                    Text(
-                                        text = "Fecha: $date ($startsAt - $endsAt)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        val statusText = when (record.status.lowercase()) {
-                                            "presente" -> "Presente"
-                                            "tardanza" -> "Tardanza"
-                                            "ausente" -> "Ausente"
-                                            else -> record.status
-                                        }
-                                        val statusColor = when (record.status.lowercase()) {
-                                            "presente" -> Color(0xFF2E7D32)
-                                            "tardanza" -> Color(0xFFEF6C00)
-                                            else -> MaterialTheme.colorScheme.error
-                                        }
+                                    // Course Header
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            text = "Estado: $statusText",
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            text = group.courseName,
+                                            style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = statusColor
+                                            color = DarkBlue
                                         )
+                                        if (group.sectionName.isNotBlank()) {
+                                            Text(
+                                                text = "Sección: ${group.sectionName}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Color(0xFF6B6865)
+                                            )
+                                        }
+                                    }
+
+                                    HorizontalDivider(color = Color(0xFFEFEBE9))
+
+                                    if (group.records.isEmpty()) {
                                         Text(
-                                            text = "Método: ${record.method}",
+                                            text = "Sin asistencias registradas en este curso.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                    } else {
+                                        Column(
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            group.records.forEach { record ->
+                                                val session = record.classSessions
+                                                val topic = session?.topic ?: "Sesión de clase"
+                                                val date = session?.sessionDate ?: ""
+                                                val startsAt = session?.startsAt?.take(5) ?: ""
+                                                val endsAt = session?.endsAt?.take(5) ?: ""
+
+                                                Surface(
+                                                    shape = RoundedCornerShape(16.dp),
+                                                    color = Color(0xFFF7F3EE)
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(12.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = topic,
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = DarkBlue
+                                                        )
+                                                        Text(
+                                                            text = "Fecha: $date ($startsAt - $endsAt)",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            val statusText = when (record.status.lowercase()) {
+                                                                "presente" -> "Presente"
+                                                                "tardanza" -> "Tardanza"
+                                                                "ausente", "falta" -> "Falta"
+                                                                "justificado" -> "Justificado"
+                                                                else -> record.status
+                                                            }
+                                                            val statusColor = when (record.status.lowercase()) {
+                                                                "presente" -> Color(0xFF2E7D32)
+                                                                "tardanza" -> Color(0xFFEF6C00)
+                                                                else -> MaterialTheme.colorScheme.error
+                                                            }
+                                                            Text(
+                                                                text = "Estado: $statusText",
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = statusColor
+                                                            )
+                                                            Text(
+                                                                text = "Método: ${record.method}",
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
